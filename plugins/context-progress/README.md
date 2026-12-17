@@ -14,7 +14,7 @@ Compact context usage widget for the OpenCode sidebar.
 - Uses the latest assistant response with token data
 - Token count formula: `input + output + reasoning + cache.read + cache.write`
 - Context window is read from the active provider/model metadata
-- After a completed compaction and before the next assistant response, shows the summary size estimate (`output + reasoning`) with a `~` prefix and a `已压缩 · 等待下一轮` hint; the next assistant response replaces it with real usage
+- After a completed compaction and before the next assistant response, shows the summary size estimate (`output + reasoning`) with a `~` prefix; the next assistant response replaces it with real usage
 - Bar color changes with usage:
   - normal (theme accent color): `< 70%`
   - warning: `>= 70%`

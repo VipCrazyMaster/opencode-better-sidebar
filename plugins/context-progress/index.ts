@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { Show, createEffect, createMemo } from "solid-js"
+import { createEffect, createMemo } from "solid-js"
 import { Plugin, usePlugin } from "@opencode/plugin/tui"
 import { TextAttributes } from "@opentui/core"
 
@@ -160,9 +160,6 @@ function View(props: { sessionID: string }) {
         <text fg={progress().color}> {progress().percent}%</text>
       </box>
       <text fg={theme().text.muted}>{detailLine()}</text>
-      <Show when={usage().compacted}>
-        <text fg={theme().text.feedback.warning.base}>已压缩 · 等待下一轮</text>
-      </Show>
     </box>
   )
 }
