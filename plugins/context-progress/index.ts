@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createEffect, createMemo } from "solid-js"
+import { Show, createEffect, createMemo } from "solid-js"
 import { Plugin, usePlugin } from "@opencode/plugin/tui"
 import { TextAttributes } from "@opentui/core"
 
@@ -60,40 +60,79 @@ function View(props: { sessionID: string }) {
       .reduce((sum, m) => sum + safeNumber(m?.cost), 0)
   })
 
+  const contextWindowFor = (model: any): number => {
+    const providerID = model?.providerID
+    const modelID = model?.id
+    const current = (context.data.location.model.list(location()) ?? []).find(
+      (item) => item.providerID === providerID && (item.id === modelID || item.modelID === modelID),
+    )
+    return safeNumber(current?.limit?.context)
+  }
+
   const usage = createMemo(() => {
-    const lastAssistant = messages().findLast((m) => {
-      const output = safeNumber(m?.tokens?.output)
-      return m?.type === "assistant" && output > 0
-    })
+    const list = messages() as any[]
+    let lastAssistant: any
+    let lastAssistantIndex = -1
+    for (let i = list.length - 1; i >= 0; i--) {
+      const message = list[i]
+      if (message?.type === "assistant" && safeNumber(message?.tokens?.output) > 0) {
+        lastAssistant = message
+        lastAssistantIndex = i
+        break
+      }
+    }
+
+    let lastCompaction: any
+    let lastCompactionIndex = -1
+    for (let i = list.length - 1; i >= 0; i--) {
+      const message = list[i]
+      if (message?.type === "compaction" && message?.status === "completed") {
+        lastCompaction = message
+        lastCompactionIndex = i
+        break
+      }
+    }
+
+    if (lastCompactionIndex > lastAssistantIndex) {
+      // Compaction tokens.input/cache are the previous context; only the
+      // generated summary (output + reasoning) approximates the new context.
+      const tokens = safeNumber(lastCompaction?.tokens?.output) + safeNumber(lastCompaction?.tokens?.reasoning)
+      const contextWindow = contextWindowFor(lastCompaction?.model ?? lastAssistant?.model)
+      const percent = contextWindow > 0 ? Math.round((tokens / contextWindow) * 100) : 0
+      return {
+        tokens,
+        contextWindow,
+        percent,
+        compacted: true,
+      }
+    }
 
     if (!lastAssistant) {
       return {
         tokens: 0,
         contextWindow: 0,
         percent: 0,
+        compacted: false,
       }
     }
 
     const tokens = messageTokenCount(lastAssistant)
-    const providerID = lastAssistant?.model?.providerID
-    const modelID = lastAssistant?.model?.id
-    const model = (context.data.location.model.list(location()) ?? []).find(
-      (item) => item.providerID === providerID && (item.id === modelID || item.modelID === modelID),
-    )
-    const contextWindow = safeNumber(model?.limit?.context)
+    const contextWindow = contextWindowFor(lastAssistant?.model)
     const percent = contextWindow > 0 ? Math.round((tokens / contextWindow) * 100) : 0
 
     return {
       tokens,
       contextWindow,
       percent,
+      compacted: false,
     }
   })
 
   const detailLine = createMemo(() => {
     const state = usage()
     const limitText = state.contextWindow > 0 ? formatInt(state.contextWindow) : "--"
-    return `${formatInt(state.tokens)} / ${limitText} / ${formatMoney(sessionCost())}`
+    const tokens = state.compacted ? "~" + formatInt(state.tokens) : formatInt(state.tokens)
+    return tokens + " / " + limitText + " / " + formatMoney(sessionCost())
   })
 
   const theme = () => context.theme
@@ -121,6 +160,9 @@ function View(props: { sessionID: string }) {
         <text fg={progress().color}> {progress().percent}%</text>
       </box>
       <text fg={theme().text.muted}>{detailLine()}</text>
+      <Show when={usage().compacted}>
+        <text fg={theme().text.feedback.warning.base}>已压缩 · 等待下一轮</text>
+      </Show>
     </box>
   )
 }
@@ -129,7 +171,7 @@ export default Plugin.define({
   id: "streetturtle.context-progress",
   setup(context) {
     context.ui.slot({
-      append: "sidebar.content",
+      prepend: "sidebar.content",
       render: (input) => <View sessionID={input.sessionID} />,
     })
   },
