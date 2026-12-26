@@ -19,6 +19,8 @@ Compact context usage widget for the OpenCode sidebar.
   - normal (theme accent color): `< 70%`
   - warning: `>= 70%`
   - danger: `>= 90%`
+- **Pinned in the sidebar**: stays fixed below the session title while other sidebar plugins scroll underneath it, with a single blank separator row and one extra blank row at the very bottom of the sidebar. The detail row (tokens / window / cost) hides while scrolling (speed-aware fade) and returns when scrolled back to the top
+- **Cost fallback**: uses OpenCode's session/message cost when available; when the configured model has no price, reads model prices read-only from CC Switch's local `~/.cc-switch/cc-switch.db` (`model_pricing` table) and computes the cost from token usage. If no price exists in either place, the widget simply shows `$0.00`
 
 ## Install
 
